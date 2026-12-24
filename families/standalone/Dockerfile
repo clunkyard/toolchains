@@ -33,12 +33,14 @@ COPY --from=dart-dist /usr/lib/dart /usr/lib/dart
 RUN ln -s /usr/lib/dart/bin/dart /usr/local/bin/dart
 
 # Julia's JSON parser is installed once in the image; matches do not
-# contact a package registry.
+# contact a package registry. It is compiled for any x86-64 CPU: by default
+# Julia compiles for the build machine's, and another CPU then compiles it
+# again into the depot, which an ordinary user cannot write.
 FROM julia:1.13.4-bookworm AS julia-dist
 FROM base AS julia
 COPY --from=julia-dist /usr/local/julia /usr/local/julia
 ENV JULIA_DEPOT_PATH=/opt/julia-depot
 RUN ln -s /usr/local/julia/bin/julia /usr/local/bin/julia \
  && mkdir -p "$JULIA_DEPOT_PATH" \
- && julia --startup-file=no -e 'using Pkg; Pkg.add(PackageSpec(name="JSON3", version="1.14.4")); using JSON3' \
+ && JULIA_CPU_TARGET=generic julia --startup-file=no -e 'using Pkg; Pkg.add(PackageSpec(name="JSON3", version="1.14.4")); using JSON3' \
  && chmod -R a+rX "$JULIA_DEPOT_PATH"
